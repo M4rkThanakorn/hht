@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HHT Stock Counter & LINE Report</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 0; background: #f3f4f6; color: #1f2937; padding-bottom: 85px; }
+    
+    /* แถบเมนูด้านบน */
+    .nav-tabs {
+      display: flex; background: #1e293b; position: sticky; top: 0; z-index: 20;
+    }
+    .nav-tab {
+      flex: 1; padding: 14px; text-align: center; color: #94a3b8; font-weight: bold;
+      cursor: pointer; border-bottom: 3px solid transparent; font-size: 15px;
+    }
+    .nav-tab.active { color: #ffffff; border-bottom-color: #10b981; background: #0f172a; }
+
+    .container { max-width: 600px; margin: 0 auto; padding: 12px; }
+    .hidden { display: none !important; }
+
+    /* กล่องสแกน */
+    .scan-box {
+      background: #ffffff; padding: 14px; border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .status-bar { display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; margin-bottom: 8px; }
+    input[type="text"] {
+      width: 100%; padding: 12px; font-size: 18px; border: 2px solid #2563eb;
+      border-radius: 8px; outline: none; font-weight: bold;
+    }
+    input[type="text"]:focus { background: #eff6ff; }
+
+    /* สรุปยอด */
+    .summary-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 14px 4px 8px; font-weight: bold; font-size: 15px;
+    }
+    .badge { background: #2563eb; color: white; padding: 3px 10px; border-radius: 20px; font-size: 13px; }
+
+    /* การ์ดรายการสินค้า */
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-card {
+      background: #ffffff; padding: 12px 14px; border-radius: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); border-left: 5px solid #2563eb;
+    }
+    .item-card.latest { border-left-color: #10b981; background: #f0fdf4; }
+    .item-info { flex: 1; padding-right: 10px; }
+    .item-name { font-weight: bold; font-size: 15px; margin-bottom: 2px; }
+    .item-code { font-size: 12px; color: #6b7280; font-family: monospace; }
+
+    /* ปุ่มปรับจำนวน */
+    .qty-control { display: flex; align-items: center; gap: 8px; }
+    .btn-qty {
+      width: 32px; height: 32px; border: none; border-radius: 6px;
+      background: #e5e7eb; font-size: 18px; font-weight: bold; cursor: pointer;
+    }
+    .qty-val { font-size: 20px; font-weight: bold; min-width: 32px; text-align: center; }
+
+    /* กล่องแจ้งเตือนหลังบันทึกสำเร็จ (ให้กดคัดลอกส่ง LINE ได้เลย) */
+    .success-banner {
+      background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px;
+      padding: 16px; margin-bottom: 14px; text-align: center;
+    }
+    .success-banner h3 { margin: 0 0 8px; color: #065f46; font-size: 17px; }
+    .btn-line {
+      background: #06c755; color: white; border: none; padding: 12px 18px;
+      border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-line:active { background: #05a546; }
+
+    /* หน้าประวัติ */
+    .history-group {
+      background: #ffffff; border-radius: 12px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+    .history-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; margin-bottom: 8px;
+    }
+    .history-time { font-weight: bold; color: #1e293b; font-size: 14px; }
+    .history-row {
+      display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0;
+      border-bottom: 1px dashed #f3f4f6;
+    }
+    .btn-copy-sm {
+      background: #06c755; color: white; border: none; padding: 6px 12px;
+      border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;
+    }
+
+    /* แถบปุ่มด้านล่าง */
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff;
+      padding: 10px 12px; box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+      display: flex; gap: 8px; justify-content: center; z-index: 20;
+    }
+    .btn {
+      padding: 12px 10px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: bold; cursor: pointer;
+    }
+    .btn-clear { background: #fee2e2; color: #dc2626; flex: 0.3; }
+    .btn-copy { background: #e0f2fe; color: #0284c7; flex: 0.45; }
+    .btn-save { background: #2563eb; color: white; flex: 0.55; }
+    .btn-save:disabled { background: #9ca3af; }
+  </style>
+</head>
+<body>
+
+<div class="nav-tabs">
+  <div class="nav-tab active" id="tabScan" onclick="switchTab('scan')">📷 สแกนนับยอด</div>
+  <div class="nav-tab" id="tabHistory" onclick="switchTab('history')">📋 ประวัติ & ดูยอด</div>
+</div>
+
+<div class="container" id="viewScan">
+  <div id="postSaveBox" class="success-banner hidden">
+    <h3>✅ บันทึกข้อมูลลง Google Sheets เรียบร้อย!</h3>
+    <p style="font-size: 13px; color: #047857; margin: 0 0 12px;">กดปุ่มด้านล่างเพื่อคัดลอกสรุปยอดส่งเข้ากลุ่ม LINE ได้ทันที</p>
+    <button class="btn-line" onclick="copyLastSaved()">📋 คัดลอกยอดที่เพิ่งบันทึกส่ง LINE</button>
+  </div>
+
+  <div class="scan-box">
+    <div class="status-bar">
+      <span id="dbStatus">⏳ กำลังโหลดฐานข้อมูล...</span>
+      <span id="totalSku">0 รายการ</span>
+    </div>
+    <input type="text" id="barcodeInput" placeholder="ยิงบาร์โค้ดที่นี่..." autofocus autocomplete="off">
+  </div>
+
+  <div class="summary-header">
+    <span>รายการที่นับได้</span>
+    <span class="badge">รวม <span id="totalQty">0</span> ชิ้น</span>
+  </div>
+
+  <div class="item-list" id="itemList"></div>
+</div>
+
+<div class="container hidden" id="viewHistory">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <span style="font-weight:bold; font-size:15px;">ประวัติการบันทึกล่าสุด</span>
+    <button onclick="loadDataFromSheet()" style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:white; cursor:pointer;">🔄 รีเฟรช</button>
+  </div>
+  <div id="historyList">กำลังโหลดประวัติ...</div>
+</div>
+
+<div class="bottom-bar" id="bottomBar">
+  <button class="btn btn-clear" onclick="clearAll()">ล้าง</button>
+  <button class="btn btn-copy" onclick="copyCurrentToLine()">📋 คัดลอก LINE</button>
+  <button class="btn btn-save" id="saveBtn" onclick="saveToSheet()">💾 บันทึกยอด</button>
+</div>
+
+<script>
+  // *** วาง Web App URL จาก Google Apps Script ตรงนี้ ***
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzuV2TYAEzV5mPAVZj9uZI4zLR1BaXv5fwi7hfw5-wOnYjCHcIM6gukyyvBs4Db7uP3/exec";
+
+  let productMaster = {};
+  let historyRecords = [];
+  let scannedData = JSON.parse(localStorage.getItem("hht_draft_scan") || "{}");
+  let lastSavedBatch = null;
+  let latestBarcode = "";
+
+  const inputEl = document.getElementById("barcodeInput");
+  const listEl = document.getElementById("itemList");
+
+  // สลับแท็บหน้าจอ
+  function switchTab(tab) {
+    if (tab === 'scan') {
+      document.getElementById('tabScan').classList.add('active');
+      document.getElementById('tabHistory').classList.remove('active');
+      document.getElementById('viewScan').classList.remove('hidden');
+      document.getElementById('viewHistory').classList.add('hidden');
+      document.getElementById('bottomBar').classList.remove('hidden');
+      inputEl.focus();
+    } else {
+      document.getElementById('tabHistory').classList.add('active');
+      document.getElementById('tabScan').classList.remove('active');
+      document.getElementById('viewHistory').classList.remove('hidden');
+      document.getElementById('viewScan').classList.add('hidden');
+      document.getElementById('bottomBar').classList.add('hidden');
+      renderHistory();
+    }
+  }
+
+  // โหลดข้อมูล Master และ History จาก Google Sheets
+  async function loadDataFromSheet() {
+    if (!WEB_APP_URL.startsWith("http")) {
+      document.getElementById("dbStatus").innerText = "⚠️ โหมดออฟไลน์ (ยังไม่ใส่ URL)";
+      return;
+    }
+    try {
+      document.getElementById("dbStatus").innerText = "⏳ กำลังซิงค์ข้อมูล...";
+      const res = await fetch(WEB_APP_URL);
+      const data = await res.json();
+      productMaster = data.products || {};
+      historyRecords = data.history || [];
+      
+      const count = Object.keys(productMaster).length;
+      document.getElementById("dbStatus").innerText = `✅ พร้อมใช้งาน (${count} สินค้า)`;
+      renderList();
+      renderHistory();
+    } catch (err) {
+      document.getElementById("dbStatus").innerText = "❌ ซิงค์ไม่สำเร็จ (ยังยิงนับได้)";
+    }
+  }
+
+  // รับค่าเมื่อยิงบาร์โค้ด
+  inputEl.addEventListener("keypress", function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const code = inputEl.value.trim();
+      if (code) {
+        addBarcode(code);
+        inputEl.value = "";
+      }
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!document.getElementById('viewScan').classList.contains('hidden') && e.target.tagName !== "BUTTON") {
+      inputEl.focus();
+    }
+  });
+
+  function addBarcode(code) {
+    document.getElementById("postSaveBox").classList.add("hidden"); // ซ่อนกล่องแจ้งเตือนรอบเก่าเมื่อเริ่มยิงใหม่
+    if (!scannedData[code]) {
+      scannedData[code] = {
+        barcode: code,
+        name: productMaster[code] || "ไม่พบชื่อสินค้า",
+        qty: 0
+      };
+    }
+    scannedData[code].qty += 1;
+    latestBarcode = code;
+    saveDraft();
+    renderList();
+  }
+
+  function updateQty(code, delta) {
+    if (scannedData[code]) {
+      scannedData[code].qty += delta;
+      if (scannedData[code].qty <= 0) delete scannedData[code];
+      saveDraft();
+      renderList();
+    }
+    inputEl.focus();
+  }
+
+  function saveDraft() {
+    localStorage.setItem("hht_draft_scan", JSON.stringify(scannedData));
+  }
+
+  function renderList() {
+    listEl.innerHTML = "";
+    const keys = Object.keys(scannedData);
+    keys.sort((a, b) => (a === latestBarcode ? -1 : b === latestBarcode ? 1 : 0));
+
+    let totalItems = 0;
+    keys.forEach(code => {
+      const item = scannedData[code];
+      // อัปเดตชื่อเผื่อโหลด Master เสร็จทีหลัง
+      if (productMaster[code]) item.name = productMaster[code];
+      totalItems += item.qty;
+
+      const card = document.createElement("div");
+      card.className = "item-card" + (code === latestBarcode ? " latest" : "");
+      card.innerHTML = `
+        <div class="item-info">
+          <div class="item-name">${item.name}</div>
+          <div class="item-code">${item.barcode}</div>
+        </div>
+        <div class="qty-control">
+          <button class="btn-qty" onclick="updateQty('${code}', -1)">-</button>
+          <span class="qty-val">${item.qty}</span>
+          <button class="btn-qty" onclick="updateQty('${code}', 1)">+</button>
+        </div>
+      `;
+      listEl.appendChild(card);
+    });
+
+    document.getElementById("totalSku").innerText = `${keys.length} รายการ`;
+    document.getElementById("totalQty").innerText = totalItems;
+  }
+
+  function clearAll() {
+    if (Object.keys(scannedData).length === 0) return;
+    if (confirm("ต้องการล้างรายการที่นับค้างไว้ทั้งหมดใช่ไหม?")) {
+      scannedData = {};
+      latestBarcode = "";
+      saveDraft();
+      renderList();
+    }
+    inputEl.focus();
+  }
+
+  // สร้างข้อความรูปแบบสวยๆ สำหรับส่ง LINE
+  function formatLineMessage(items, timeStr) {
+    let totalQty = 0;
+    let lines = [`📦 สรุปยอดตรวจนับ (${timeStr})`, `━━━━━━━━━━━━━━`];
+    
+    items.forEach((item, index) => {
+      totalQty += item.qty;
+      lines.push(`${index + 1}. ${item.name}`);
+      lines.push(`   รหัส: ${item.barcode} | จำนวน: ${item.qty}`);
+    });
+    
+    lines.push(`━━━━━━━━━━━━━━`);
+    lines.push(`รวมทั้งหมด: ${items.length} รายการ (${totalQty} ชิ้น)`);
+    return lines.join("\n");
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert("📋 คัดลอกข้อมูลเรียบร้อย! นำไปวาง (Paste) ในกลุ่ม LINE ได้เลยครับ");
+      });
+    } else {
+      // Fallback สำหรับ HHT รุ่นเก่า
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+      alert("📋 คัดลอกข้อมูลเรียบร้อย! นำไปวาง (Paste) ในกลุ่ม LINE ได้เลยครับ");
+    }
+  }
+
+  function copyCurrentToLine() {
+    const items = Object.values(scannedData);
+    if (items.length === 0) {
+      alert("ยังไม่มีรายการให้คัดลอกครับ");
+      return;
+    }
+    const nowStr = new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+    copyTextToClipboard(formatLineMessage(items, nowStr));
+  }
+
+  function copyLastSaved() {
+    if (!lastSavedBatch) return;
+    copyTextToClipboard(formatLineMessage(lastSavedBatch.items, lastSavedBatch.time));
+  }
+
+  // บันทึกลง Google Sheets
+  async function saveToSheet() {
+    const items = Object.values(scannedData);
+    if (items.length === 0) {
+      alert("ยังไม่มีรายการที่สแกนครับ");
+      return;
+    }
+    if (!WEB_APP_URL.startsWith("http")) {
+      alert("กรุณาใส่ Web App URL ในโค้ดก่อนบันทึกครับ");
+      return;
+    }
+
+    const saveBtn = document.getElementById("saveBtn");
+    saveBtn.disabled = true;
+    saveBtn.innerText = "กำลังบันทึก...";
+
+    try {
+      await fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(items)
+      });
+
+      const nowStr = new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+      lastSavedBatch = { items: [...items], time: nowStr };
+
+      // ล้างหน้าจอสแกนและโชว์ปุ่มคัดลอกส่ง LINE
+      scannedData = {};
+      latestBarcode = "";
+      saveDraft();
+      renderList();
+      
+      document.getElementById("postSaveBox").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      
+      // โหลดประวัติใหม่เงียบๆ
+      setTimeout(loadDataFromSheet, 1500);
+    } catch (err) {
+      alert("❌ บันทึกไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.innerText = "💾 บันทึกยอด";
+    }
+  }
+
+  // แสดงประวัติการบันทึกจัดกลุ่มตามเวลา
+  function renderHistory() {
+    const histEl = document.getElementById("historyList");
+    if (!historyRecords || historyRecords.length === 0) {
+      histEl.innerHTML = "<p style='text-align:center; color:#6b7280;'>ยังไม่มีประวัติการบันทึก</p>";
+      return;
+    }
+
+    // จัดกลุ่มตาม Timestamp
+    const grouped = {};
+    historyRecords.forEach(row => {
+      if (!grouped[row.timestamp]) grouped[row.timestamp] = [];
+      grouped[row.timestamp].push(row);
+    });
+
+    histEl.innerHTML = "";
+    Object.keys(grouped).forEach(timeKey => {
+      const groupItems = grouped[timeKey];
+      const totalQty = groupItems.reduce((sum, item) => sum + item.qty, 0);
+
+      const div = document.createElement("div");
+      div.className = "history-group";
+      
+      let rowsHtml = groupItems.map(item => `
+        <div class="history-row">
+          <div>
+            <div style="font-weight:500;">${item.name}</div>
+            <div style="font-size:11px; color:#6b7280; font-family:monospace;">${item.barcode}</div>
+          </div>
+          <div style="font-weight:bold; font-size:15px;">x${item.qty}</div>
+        </div>
+      `).join("");
+
+      div.innerHTML = `
+        <div class="history-header">
+          <div>
+            <div class="history-time">🕒 ${timeKey}</div>
+            <div style="font-size:12px; color:#6b7280;">${groupItems.length} รายการ (รวม ${totalQty} ชิ้น)</div>
+          </div>
+          <button class="btn-copy-sm" onclick='copyHistoryBatch(${JSON.stringify(groupItems)}, "${timeKey}")'>📋 คัดลอก LINE</button>
+        </div>
+        ${rowsHtml}
+      `;
+      histEl.appendChild(div);
+    });
+  }
+
+  function copyHistoryBatch(items, timeStr) {
+    copyTextToClipboard(formatLineMessage(items, timeStr));
+  }
+
+  // เริ่มทำงาน
+  renderList();
+  loadDataFromSheet();
+</script>
+
+</body>
+</html>
